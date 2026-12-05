@@ -54,10 +54,10 @@ class PngInspector:
 
     The inspector walks the chunk stream from start to finish: it
     checks the signature, recomputes every chunk's CRC, insists the
-    first chunk is IHDR, requires at least one IDAT, insists the last
-    chunk is IEND, and rejects any bytes trailing after IEND. It also
-    reads the width and height out of IHDR and rejects pictures wider
-    or taller than the gate allows.
+    first chunk is IHDR and that no second IHDR appears, requires at
+    least one IDAT, insists the last chunk is IEND, and rejects any
+    bytes trailing after IEND. It also reads the width and height out
+    of IHDR and rejects pictures wider or taller than the gate allows.
     """
 
     def __init__(self, data):
@@ -65,6 +65,7 @@ class PngInspector:
         self.width = 0
         self.height = 0
         self.idat_seen = False
+        self.ihdr_seen = False
 
     def inspect(self):
         """Run every check; return (width, height) on success."""
@@ -102,6 +103,10 @@ class PngInspector:
                 raise BadPicture(
                     "CRC mismatch in %s chunk" % kind.decode("latin-1")
                 )
+            if kind == b"IHDR":
+                if self.ihdr_seen:
+                    raise BadPicture("duplicate IHDR chunk")
+                self.ihdr_seen = True
             if first:
                 if kind != b"IHDR":
                     raise BadPicture(
